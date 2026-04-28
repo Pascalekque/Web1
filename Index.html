@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>ÑOKI LEGEND 🎮</title>
+ 
+<style>
+
+body{
+
+  margin:0;
+
+  font-family:Arial;
+
+  background: radial-gradient(circle,#000,#020024);
+
+  color:white;
+
+  text-align:center;
+
+}
+ 
+h1{
+
+  font-size:50px;
+
+  text-shadow:0 0 20px cyan;
+
+}
+ 
+#menu{
+
+  display:flex;
+
+  flex-wrap:wrap;
+
+  justify-content:center;
+
+  gap:20px;
+
+}
+ 
+.card{
+
+  background:#111;
+
+  padding:20px;
+
+  border-radius:15px;
+
+  width:180px;
+
+  cursor:pointer;
+
+  transition:.3s;
+
+}
+ 
+.card:hover{
+
+  transform:scale(1.1);
+
+  box-shadow:0 0 25px cyan;
+
+}
+ 
+canvas{
+
+  background:black;
+
+  border:3px solid cyan;
+
+  box-shadow:0 0 30px cyan;
+
+}
+ 
+#gameContainer{display:none;}
+ 
+button{
+
+  padding:10px;
+
+  margin:10px;
+
+  border:none;
+
+  background:cyan;
+
+  cursor:pointer;
+
+}
+</style>
+</head>
+ 
+<body>
+ 
+<h1>🎮 ÑOKI LEGEND</h1>
+ 
+<div id="menu">
+<div class="card" onclick="startGame('tetris')">🧩 Tetris</div>
+<div class="card" onclick="startGame('snake')">🐍 Snake</div>
+<div class="card" onclick="showRanking()">🏆 Ranking</div>
+</div>
+ 
+<div id="gameContainer">
+<button onclick="goBack()">⬅ Volver</button>
+<h2 id="gameTitle"></h2>
+<canvas id="game" width="300" height="400"></canvas>
+</div>
+ 
+<script>
+
+const canvas=document.getElementById("game");
+
+const ctx=canvas.getContext("2d");
+
+const menu=document.getElementById("menu");
+
+const gameContainer=document.getElementById("gameContainer");
+
+const title=document.getElementById("gameTitle");
+ 
+let animation;
+
+let playerName = prompt("Ingresa tu nombre:") || "Jugador";
+ 
+/* ===== GUARDAR SCORE ===== */
+
+function saveScore(game,score){
+
+  let data=JSON.parse(localStorage.getItem(game))||[];
+
+  data.push({name:playerName,score});
+
+  data.sort((a,b)=>b.score-a.score);
+
+  data=data.slice(0,5);
+
+  localStorage.setItem(game,JSON.stringify(data));
+
+}
+ 
+function showRanking(){
+
+  let data=JSON.parse(localStorage.getItem("tetris"))||[];
+
+  let txt="🏆 RANKING TETRIS\n\n";
+
+  data.forEach(d=>txt+=d.name+": "+d.score+"\n");
+
+  alert(txt);
+
+}
+ 
+/* ===== MENU ===== */
+
+function startGame(g){
+
+  menu.style.display="none";
+
+  gameContainer.style.display="block";
+
+  cancelAnimationFrame(animation);
+ 
+  if(g==="tetris") tetris();
+
+  if(g==="snake") snake();
+
+}
+ 
+function goBack(){
+
+  cancelAnimationFrame(animation);
+
+  gameContainer.style.display="none";
+
+  menu.style.display="flex";
+
+}
+ 
+/* ===== BLOQUES BONITOS ===== */
+
+function drawBlock(x,y,color){
+
+  ctx.fillStyle=color;
+
+  ctx.fillRect(x,y,20,20);
+
+  ctx.strokeStyle="white";
+
+  ctx.strokeRect(x,y,20,20);
+
+}
+ 
+/* ===== TETRIS REAL ===== */
+
+function tetris(){
+
+  title.textContent="🧩 Tetris";
+ 
+  const cols=10, rows=20;
+
+  let board=Array.from({length:rows},()=>Array(cols).fill(0));
+ 
+  const shapes=[
+
+    [[1,1,1,1]],
+
+    [[1,1],[1,1]],
+
+    [[0,1,0],[1,1,1]],
+
+    [[1,1,0],[0,1,1]],
+
+    [[0,1,1],[1,1,0]]
+
+  ];
+ 
+  let piece=randomPiece();
+
+  let px=3, py=0;
+
+  let score=0;
+ 
+  function randomPiece(){
+
+    return shapes[Math.floor(Math.random()*shapes.length)];
+
+  }
+ 
+  document.onkeydown=e=>{
+
+    if(e.key==="ArrowLeft") px--;
+
+    if(e.key==="ArrowRight") px++;
+
+    if(e.key==="ArrowDown") py++;
+
+  };
+ 
+  function collide(){
+
+    for(let y=0;y<piece.length;y++){
+
+      for(let x=0;x<piece[y].length;x++){
+
+        if(piece[y][x] &&
+
+          (board[py+y] && board[py+y][px+x])!==0){
+
+          return true;
+
+        }
+
+      }
+
+    }
+
+    return false;
+
+  }
+ 
+  function merge(){
+
+    piece.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) board[py+y][px+x]=1;
+
+      });
+
+    });
+
+  }
+ 
+  function clearLines(){
+
+    board=board.filter(r=>{
+
+      if(r.every(v=>v===1)){
+
+        score+=10;
+
+        return false;
+
+      }
+
+      return true;
+
+    });
+
+    while(board.length<rows){
+
+      board.unshift(Array(cols).fill(0));
+
+    }
+
+  }
+ 
+  function loop(){
+
+    py++;
+ 
+    if(collide()){
+
+      py--;
+
+      merge();
+
+      clearLines();
+
+      piece=randomPiece();
+
+      px=3; py=0;
+ 
+      if(collide()){
+
+        saveScore("tetris",score);
+
+        alert("Game Over: "+score);
+
+        goBack();
+
+        return;
+
+      }
+
+    }
+ 
+    ctx.fillStyle="black";
+
+    ctx.fillRect(0,0,300,400);
+ 
+    board.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) drawBlock(x*20,y*20,"cyan");
+
+      });
+
+    });
+ 
+    piece.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) drawBlock((px+x)*20,(py+y)*20,"lime");
+
+      });
+
+    });
+ 
+    ctx.fillStyle="white";
+
+    ctx.fillText("Score: "+score,10,20);
+ 
+    animation=setTimeout(loop,400);
+
+  }
+
+  loop();
+
+}
+ 
+/* ===== SNAKE SIMPLE ===== */
+
+function snake(){
+
+  title.textContent="🐍 Snake";
+
+  let s=[{x:5,y:5}], food={x:10,y:10}, dir="RIGHT";
+ 
+  document.onkeydown=e=>{
+
+    if(e.key==="ArrowUp") dir="UP";
+
+    if(e.key==="ArrowDown") dir="DOWN";
+
+    if(e.key==="ArrowLeft") dir="LEFT";
+
+    if(e.key==="ArrowRight") dir="RIGHT";
+
+  };
+ 
+  function loop(){
+
+    let head={...s[0]};
+
+    if(dir==="UP") head.y--;
+
+    if(dir==="DOWN") head.y++;
+
+    if(dir==="LEFT") head.x--;
+
+    if(dir==="RIGHT") head.x++;
+ 
+    s.unshift(head);
+ 
+    if(head.x===food.x && head.y===food.y){
+
+      food={x:Math.floor(Math.random()*15),y:Math.floor(Math.random()*20)};
+
+    } else s.pop();
+ 
+    if(head.x<0||head.y<0||head.x>=15||head.y>=20){
+
+      alert("Game Over");
+
+      goBack();
+
+      return;
+
+    }
+ 
+    ctx.fillStyle="black";
+
+    ctx.fillRect(0,0,300,400);
+ 
+    s.forEach(p=>drawBlock(p.x*20,p.y*20,"lime"));
+
+    drawBlock(food.x*20,food.y*20,"red");
+ 
+    animation=setTimeout(loop,120);
+
+  }
+
+  loop();
+
+}
+</script>
+ 
+</body>
+</html>
+ 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>ÑOKI LEGEND 🎮</title>
+ 
+<style>
+
+body{
+
+  margin:0;
+
+  font-family:Arial;
+
+  background: radial-gradient(circle,#000,#020024);
+
+  color:white;
+
+  text-align:center;
+
+}
+ 
+h1{
+
+  font-size:50px;
+
+  text-shadow:0 0 20px cyan;
+
+}
+ 
+#menu{
+
+  display:flex;
+
+  flex-wrap:wrap;
+
+  justify-content:center;
+
+  gap:20px;
+
+}
+ 
+.card{
+
+  background:#111;
+
+  padding:20px;
+
+  border-radius:15px;
+
+  width:180px;
+
+  cursor:pointer;
+
+  transition:.3s;
+
+}
+ 
+.card:hover{
+
+  transform:scale(1.1);
+
+  box-shadow:0 0 25px cyan;
+
+}
+ 
+canvas{
+
+  background:black;
+
+  border:3px solid cyan;
+
+  box-shadow:0 0 30px cyan;
+
+}
+ 
+#gameContainer{display:none;}
+ 
+button{
+
+  padding:10px;
+
+  margin:10px;
+
+  border:none;
+
+  background:cyan;
+
+  cursor:pointer;
+
+}
+</style>
+</head>
+ 
+<body>
+ 
+<h1>🎮 ÑOKI LEGEND</h1>
+ 
+<div id="menu">
+<div class="card" onclick="startGame('tetris')">🧩 Tetris</div>
+<div class="card" onclick="startGame('snake')">🐍 Snake</div>
+<div class="card" onclick="showRanking()">🏆 Ranking</div>
+</div>
+ 
+<div id="gameContainer">
+<button onclick="goBack()">⬅ Volver</button>
+<h2 id="gameTitle"></h2>
+<canvas id="game" width="300" height="400"></canvas>
+</div>
+ 
+<script>
+
+const canvas=document.getElementById("game");
+
+const ctx=canvas.getContext("2d");
+
+const menu=document.getElementById("menu");
+
+const gameContainer=document.getElementById("gameContainer");
+
+const title=document.getElementById("gameTitle");
+ 
+let animation;
+
+let playerName = prompt("Ingresa tu nombre:") || "Jugador";
+ 
+/* ===== GUARDAR SCORE ===== */
+
+function saveScore(game,score){
+
+  let data=JSON.parse(localStorage.getItem(game))||[];
+
+  data.push({name:playerName,score});
+
+  data.sort((a,b)=>b.score-a.score);
+
+  data=data.slice(0,5);
+
+  localStorage.setItem(game,JSON.stringify(data));
+
+}
+ 
+function showRanking(){
+
+  let data=JSON.parse(localStorage.getItem("tetris"))||[];
+
+  let txt="🏆 RANKING TETRIS\n\n";
+
+  data.forEach(d=>txt+=d.name+": "+d.score+"\n");
+
+  alert(txt);
+
+}
+ 
+/* ===== MENU ===== */
+
+function startGame(g){
+
+  menu.style.display="none";
+
+  gameContainer.style.display="block";
+
+  cancelAnimationFrame(animation);
+ 
+  if(g==="tetris") tetris();
+
+  if(g==="snake") snake();
+
+}
+ 
+function goBack(){
+
+  cancelAnimationFrame(animation);
+
+  gameContainer.style.display="none";
+
+  menu.style.display="flex";
+
+}
+ 
+/* ===== BLOQUES BONITOS ===== */
+
+function drawBlock(x,y,color){
+
+  ctx.fillStyle=color;
+
+  ctx.fillRect(x,y,20,20);
+
+  ctx.strokeStyle="white";
+
+  ctx.strokeRect(x,y,20,20);
+
+}
+ 
+/* ===== TETRIS REAL ===== */
+
+function tetris(){
+
+  title.textContent="🧩 Tetris";
+ 
+  const cols=10, rows=20;
+
+  let board=Array.from({length:rows},()=>Array(cols).fill(0));
+ 
+  const shapes=[
+
+    [[1,1,1,1]],
+
+    [[1,1],[1,1]],
+
+    [[0,1,0],[1,1,1]],
+
+    [[1,1,0],[0,1,1]],
+
+    [[0,1,1],[1,1,0]]
+
+  ];
+ 
+  let piece=randomPiece();
+
+  let px=3, py=0;
+
+  let score=0;
+ 
+  function randomPiece(){
+
+    return shapes[Math.floor(Math.random()*shapes.length)];
+
+  }
+ 
+  document.onkeydown=e=>{
+
+    if(e.key==="ArrowLeft") px--;
+
+    if(e.key==="ArrowRight") px++;
+
+    if(e.key==="ArrowDown") py++;
+
+  };
+ 
+  function collide(){
+
+    for(let y=0;y<piece.length;y++){
+
+      for(let x=0;x<piece[y].length;x++){
+
+        if(piece[y][x] &&
+
+          (board[py+y] && board[py+y][px+x])!==0){
+
+          return true;
+
+        }
+
+      }
+
+    }
+
+    return false;
+
+  }
+ 
+  function merge(){
+
+    piece.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) board[py+y][px+x]=1;
+
+      });
+
+    });
+
+  }
+ 
+  function clearLines(){
+
+    board=board.filter(r=>{
+
+      if(r.every(v=>v===1)){
+
+        score+=10;
+
+        return false;
+
+      }
+
+      return true;
+
+    });
+
+    while(board.length<rows){
+
+      board.unshift(Array(cols).fill(0));
+
+    }
+
+  }
+ 
+  function loop(){
+
+    py++;
+ 
+    if(collide()){
+
+      py--;
+
+      merge();
+
+      clearLines();
+
+      piece=randomPiece();
+
+      px=3; py=0;
+ 
+      if(collide()){
+
+        saveScore("tetris",score);
+
+        alert("Game Over: "+score);
+
+        goBack();
+
+        return;
+
+      }
+
+    }
+ 
+    ctx.fillStyle="black";
+
+    ctx.fillRect(0,0,300,400);
+ 
+    board.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) drawBlock(x*20,y*20,"cyan");
+
+      });
+
+    });
+ 
+    piece.forEach((row,y)=>{
+
+      row.forEach((v,x)=>{
+
+        if(v) drawBlock((px+x)*20,(py+y)*20,"lime");
+
+      });
+
+    });
+ 
+    ctx.fillStyle="white";
+
+    ctx.fillText("Score: "+score,10,20);
+ 
+    animation=setTimeout(loop,400);
+
+  }
+
+  loop();
+
+}
+ 
+/* ===== SNAKE SIMPLE ===== */
+
+function snake(){
+
+  title.textContent="🐍 Snake";
+
+  let s=[{x:5,y:5}], food={x:10,y:10}, dir="RIGHT";
+ 
+  document.onkeydown=e=>{
+
+    if(e.key==="ArrowUp") dir="UP";
+
+    if(e.key==="ArrowDown") dir="DOWN";
+
+    if(e.key==="ArrowLeft") dir="LEFT";
+
+    if(e.key==="ArrowRight") dir="RIGHT";
+
+  };
+ 
+  function loop(){
+
+    let head={...s[0]};
+
+    if(dir==="UP") head.y--;
+
+    if(dir==="DOWN") head.y++;
+
+    if(dir==="LEFT") head.x--;
+
+    if(dir==="RIGHT") head.x++;
+ 
+    s.unshift(head);
+ 
+    if(head.x===food.x && head.y===food.y){
+
+      food={x:Math.floor(Math.random()*15),y:Math.floor(Math.random()*20)};
+
+    } else s.pop();
+ 
+    if(head.x<0||head.y<0||head.x>=15||head.y>=20){
+
+      alert("Game Over");
+
+      goBack();
+
+      return;
+
+    }
+ 
+    ctx.fillStyle="black";
+
+    ctx.fillRect(0,0,300,400);
+ 
+    s.forEach(p=>drawBlock(p.x*20,p.y*20,"lime"));
+
+    drawBlock(food.x*20,food.y*20,"red");
+ 
+    animation=setTimeout(loop,120);
+
+  }
+
+  loop();
+
+}
+</script>
+ 
+</body>
+</html>
+ 
